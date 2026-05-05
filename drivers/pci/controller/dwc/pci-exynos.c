@@ -17,6 +17,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/of.h>
+#include <linux/of_gpio.h>
 #include <linux/mfd/syscon.h>
 #include <linux/pci.h>
 #include <linux/platform_device.h>
@@ -494,15 +495,16 @@ static int exynos_pcie_probe(struct platform_device *pdev)
 		}
 
 		if (ep->ep_device_type == EP_BCM_WIFI) {
-			ep->wlan_gpio = devm_gpiod_get(dev, "pcie,wlan", GPIOD_OUT_LOW);
-			if (IS_ERR(ep->wlan_gpio)) {
-				/*
-				 * dev_err_probe handles -EPROBE_DEFER automatically:
-				 * - If it's a defer, it stays silent (no log spam).
-				 * - If it's a real error, it logs your message and the error code.
-				 */
-				return dev_err_probe(dev, PTR_ERR(ep->wlan_gpio),
-						     "failed to request wlan gpio\n");
+			ep->wlan_gpio = of_get_named_gpio(np, "pcie,wlan-gpio", 0);
+			if (ep->wlan_gpio == -EPROBE_DEFER)
+				return dev_err_probe(dev, -EPROBE_DEFER,
+						     "wlan gpio provider not ready\n");
+			if (gpio_is_valid(ep->wlan_gpio)) {
+				ret = devm_gpio_request_one(dev, ep->wlan_gpio,
+							    GPIOF_OUT_INIT_LOW, "pcie_wlan");
+				if (ret)
+					return dev_err_probe(dev, ret,
+							     "failed to request wlan gpio\n");
 			}
 		}
 
