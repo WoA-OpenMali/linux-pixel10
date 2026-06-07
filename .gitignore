@@ -188,3 +188,7 @@ sphinx_*/
 
 # bc language scripts (not LLVM bitcode)
 !kernel/time/timeconst.bc
+
+linux_logs
+uniLoader
+vendor-kernel-zumapro

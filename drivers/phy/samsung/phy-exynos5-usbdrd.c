@@ -1820,6 +1820,15 @@ static int exynos5_usbdrd_phy_clk_handle(struct exynos5_usbdrd_phy *phy_drd)
 					     "failed to find phy reference clock\n");
 
 		ref_rate = clk_get_rate(ref_clk);
+		/*
+		 * On GS101/Zuma the ref clock may report the 614.4 MHz USB PLL
+		 * parent while the PHY FSEL still expects the 19.2 MHz source.
+		 */
+		if (of_device_is_compatible(phy_drd->dev->of_node,
+					    "google,gs101-usb31drd-phy") &&
+		    ref_rate == 614400000)
+			ref_rate = 19200000;
+
 		ret = exynos5_rate_to_clk(ref_rate, &phy_drd->extrefclk);
 		if (ret)
 			return dev_err_probe(phy_drd->dev, ret,

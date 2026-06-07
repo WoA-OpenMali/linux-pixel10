@@ -36,6 +36,13 @@
 		pinctrl12 = &pinctrl_peric1;
 	};
 
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x80000000>,
+		      <0x8 0x80000000 0x80000000>,
+		      <0x9 0x00000000 0x80000000>;
+	};
+
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;

@@ -18,15 +18,20 @@
 / {
 	aliases {
 		serial0 = &serial_0;
+		display0 = &framebuffer0;
 	};
 
 	chosen {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
 		/* Bootloader expects bootargs specified otherwise it crashes */
-		bootargs = "earlycon=exynos4210,0x10870000";
-		stdout-path = &serial_0;
+		bootargs = "console=tty0 fbcon=map:0 keep_bootcon loglevel=8 panic=20 clk_ignore_unused pd_ignore_unused";
+		stdout-path = "display0";
 
 		/* Use display framebuffer as setup by bootloader */
-		framebuffer0: framebuffer-0 {
+		framebuffer0: framebuffer@fac00000 {
 			compatible = "simple-framebuffer";
 			memory-region = <&cont_splash_mem>;
 			/* format properties to be added by actual board */
@@ -98,6 +103,10 @@
 	};
 
 	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
 		cont_splash_mem: splash@fac00000 {
 			/* size to be updated by actual board */
 			reg = <0x0 0xfac00000 0x0>;
@@ -524,7 +533,9 @@
 	dr_mode = "otg";
 	usb-role-switch;
 	role-switch-default-mode = "peripheral";
-	maximum-speed = "super-speed-plus";
+	maximum-speed = "high-speed";
+	phys = <&usbdrd31_phy 0>;
+	phy-names = "usb2-phy";
 	status = "okay";
 
 	port {
