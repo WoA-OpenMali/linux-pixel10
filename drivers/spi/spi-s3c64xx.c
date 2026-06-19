@@ -352,16 +352,21 @@ static int s3c64xx_prepare_dma(struct s3c64xx_spi_dma_data *dma,
 	return 0;
 }
 
-static void s3c64xx_spi_set_cs(struct spi_device *spi, bool enable)
+static void s3c64xx_spi_set_cs(struct spi_device *spi, bool is_high)
 {
 	struct s3c64xx_spi_driver_data *sdd =
 					spi_controller_get_devdata(spi->controller);
+	struct s3c64xx_spi_csinfo *cs = spi->controller_data;
+	bool auto_cs = sdd->port_conf->quirks & S3C64XX_SPI_QUIRK_CS_AUTO;
 
 	if (sdd->cntrlr_info->no_cs)
 		return;
 
-	if (enable) {
-		if (!(sdd->port_conf->quirks & S3C64XX_SPI_QUIRK_CS_AUTO)) {
+	if (cs && cs->manual_cs)
+		auto_cs = false;
+
+	if (!is_high) {
+		if (!auto_cs) {
 			writel(0, sdd->regs + S3C64XX_SPI_CS_REG);
 		} else {
 			u32 ssel = readl(sdd->regs + S3C64XX_SPI_CS_REG);
@@ -370,8 +375,11 @@ static void s3c64xx_spi_set_cs(struct spi_device *spi, bool enable)
 						S3C64XX_SPI_CS_NSC_CNT_2);
 			writel(ssel, sdd->regs + S3C64XX_SPI_CS_REG);
 		}
+
+		if (cs && cs->cs_delay)
+			udelay(cs->cs_delay);
 	} else {
-		if (!(sdd->port_conf->quirks & S3C64XX_SPI_QUIRK_CS_AUTO))
+		if (!auto_cs)
 			writel(S3C64XX_SPI_CS_SIG_INACT,
 			       sdd->regs + S3C64XX_SPI_CS_REG);
 	}
@@ -461,6 +469,30 @@ static void s3c64xx_iowrite16_32_rep(volatile void __iomem *addr,
 	}
 }
 
+static void s3c64xx_ioread8_32_rep(const void __iomem *addr,
+				   void *buffer, unsigned int count)
+{
+	if (count) {
+		u8 *buf = buffer;
+
+		do {
+			*buf++ = __raw_readl(addr);
+		} while (--count);
+	}
+}
+
+static void s3c64xx_ioread16_32_rep(const void __iomem *addr,
+				    void *buffer, unsigned int count)
+{
+	if (count) {
+		u16 *buf = buffer;
+
+		do {
+			*buf++ = __raw_readl(addr);
+		} while (--count);
+	}
+}
+
 static void s3c64xx_iowrite_rep(const struct s3c64xx_spi_driver_data *sdd,
 				struct spi_transfer *xfer)
 {
@@ -487,6 +519,25 @@ static void s3c64xx_iowrite_rep(const struct s3c64xx_spi_driver_data *sdd,
 	}
 }
 
+static void s3c64xx_spi_set_packet_count(
+		struct s3c64xx_spi_driver_data *sdd,
+		struct spi_transfer *xfer)
+{
+	void __iomem *reg = sdd->regs + S3C64XX_SPI_PACKET_CNT;
+	u32 count = xfer->len * 8 / sdd->cur_bpw;
+
+	/*
+	 * The packet-count enable bit is edge-sensitive on Google GS SPI
+	 * controllers. Re-arm it for every transfer; updating the count while
+	 * it is still enabled can leave the previous transfer length active
+	 * and clock bytes from the following TouchComm payload.
+	 */
+	writel(0, reg);
+	writel(count & S3C64XX_SPI_PACKET_CNT_MASK, reg);
+	writel((count & S3C64XX_SPI_PACKET_CNT_MASK) |
+	       S3C64XX_SPI_PACKET_CNT_EN, reg);
+}
+
 static int s3c64xx_enable_datapath(struct s3c64xx_spi_driver_data *sdd,
 				    struct spi_transfer *xfer, int dma_mode)
 {
@@ -508,9 +559,7 @@ static int s3c64xx_enable_datapath(struct s3c64xx_spi_driver_data *sdd,
 		 * as exactly needed.
 		 */
 		chcfg |= S3C64XX_SPI_CH_RXCH_ON;
-		writel(((xfer->len * 8 / sdd->cur_bpw) & 0xffff)
-					| S3C64XX_SPI_PACKET_CNT_EN,
-					regs + S3C64XX_SPI_PACKET_CNT);
+		s3c64xx_spi_set_packet_count(sdd, xfer);
 	}
 
 	if (xfer->tx_buf != NULL) {
@@ -534,9 +583,7 @@ static int s3c64xx_enable_datapath(struct s3c64xx_spi_driver_data *sdd,
 		if (dma_mode) {
 			modecfg |= S3C64XX_SPI_MODE_RXDMA_ON;
 			chcfg |= S3C64XX_SPI_CH_RXCH_ON;
-			writel(((xfer->len * 8 / sdd->cur_bpw) & 0xffff)
-					| S3C64XX_SPI_PACKET_CNT_EN,
-					regs + S3C64XX_SPI_PACKET_CNT);
+			s3c64xx_spi_set_packet_count(sdd, xfer);
 			ret = s3c64xx_prepare_dma(&sdd->rx_dma, &xfer->rx_sg);
 		}
 	}
@@ -676,12 +723,22 @@ static int s3c64xx_wait_for_pio(struct s3c64xx_spi_driver_data *sdd,
 				     buf, cpy_len / 4);
 			break;
 		case 16:
-			ioread16_rep(regs + S3C64XX_SPI_RX_DATA,
-				     buf, cpy_len / 2);
+			if (sdd->port_conf->use_32bit_io)
+				s3c64xx_ioread16_32_rep(
+					regs + S3C64XX_SPI_RX_DATA,
+					buf, cpy_len / 2);
+			else
+				ioread16_rep(regs + S3C64XX_SPI_RX_DATA,
+					     buf, cpy_len / 2);
 			break;
 		default:
-			ioread8_rep(regs + S3C64XX_SPI_RX_DATA,
-				    buf, cpy_len);
+			if (sdd->port_conf->use_32bit_io)
+				s3c64xx_ioread8_32_rep(
+					regs + S3C64XX_SPI_RX_DATA,
+					buf, cpy_len);
+			else
+				ioread8_rep(regs + S3C64XX_SPI_RX_DATA,
+					    buf, cpy_len);
 			break;
 		}
 
@@ -729,14 +786,33 @@ static int s3c64xx_spi_config(struct s3c64xx_spi_driver_data *sdd)
 	case 32:
 		val |= S3C64XX_SPI_MODE_BUS_TSZ_WORD;
 		val |= S3C64XX_SPI_MODE_CH_TSZ_WORD;
+		if (sdd->cntrlr_info->swap_mode)
+			writel(S3C64XX_SPI_SWAP_TX_EN |
+			       S3C64XX_SPI_SWAP_TX_BYTE |
+			       S3C64XX_SPI_SWAP_TX_HALF_WORD |
+			       S3C64XX_SPI_SWAP_RX_EN |
+			       S3C64XX_SPI_SWAP_RX_BYTE |
+			       S3C64XX_SPI_SWAP_RX_HALF_WORD,
+			       regs + S3C64XX_SPI_SWAP_CFG);
+		else
+			writel(0, regs + S3C64XX_SPI_SWAP_CFG);
 		break;
 	case 16:
 		val |= S3C64XX_SPI_MODE_BUS_TSZ_HALFWORD;
 		val |= S3C64XX_SPI_MODE_CH_TSZ_HALFWORD;
+		if (sdd->cntrlr_info->swap_mode)
+			writel(S3C64XX_SPI_SWAP_TX_EN |
+			       S3C64XX_SPI_SWAP_TX_BYTE |
+			       S3C64XX_SPI_SWAP_RX_EN |
+			       S3C64XX_SPI_SWAP_RX_BYTE,
+			       regs + S3C64XX_SPI_SWAP_CFG);
+		else
+			writel(0, regs + S3C64XX_SPI_SWAP_CFG);
 		break;
 	default:
 		val |= S3C64XX_SPI_MODE_BUS_TSZ_BYTE;
 		val |= S3C64XX_SPI_MODE_CH_TSZ_BYTE;
+		writel(0, regs + S3C64XX_SPI_SWAP_CFG);
 		break;
 	}
 
@@ -877,9 +953,6 @@ static int s3c64xx_spi_transfer_one(struct spi_controller *host,
 		sdd->state &= ~RXBUSY;
 		sdd->state &= ~TXBUSY;
 
-		/* Start the signals */
-		s3c64xx_spi_set_cs(spi, true);
-
 		status = s3c64xx_enable_datapath(sdd, xfer, use_dma);
 
 		spin_unlock_irqrestore(&sdd->lock, flags);
@@ -954,6 +1027,8 @@ static struct s3c64xx_spi_csinfo *s3c64xx_get_target_ctrldata(
 	struct s3c64xx_spi_csinfo *cs;
 	struct device_node *target_np;
 	u32 fb_delay = 0;
+	u32 cs_mode;
+	u32 cs_delay;
 
 	target_np = spi->dev.of_node;
 	if (!target_np) {
@@ -974,6 +1049,17 @@ static struct s3c64xx_spi_csinfo *s3c64xx_get_target_ctrldata(
 
 	of_property_read_u32(data_np, "samsung,spi-feedback-delay", &fb_delay);
 	cs->fb_delay = fb_delay;
+
+	if (!of_property_read_u32(data_np,
+				  "samsung,spi-chip-select-mode", &cs_mode))
+		cs->manual_cs = cs_mode == 0;
+
+	if (!of_property_read_u32(data_np, "cs-clock-delay", &cs_delay))
+		cs->cs_delay = min_t(u32, cs_delay, 20);
+
+	dev_info(&spi->dev, "controller chip select: %s, delay %u us\n",
+		 cs->manual_cs ? "manual" : "auto", cs->cs_delay);
+
 	return cs;
 }
 
@@ -1181,6 +1267,7 @@ static struct s3c64xx_spi_info *s3c64xx_spi_parse_dt(struct device *dev)
 
 	sci->no_cs = of_property_read_bool(dev->of_node, "no-cs-readback");
 	sci->polling = !of_property_present(dev->of_node, "dmas");
+	sci->swap_mode = of_property_read_bool(dev->of_node, "swap-mode");
 
 	return sci;
 }
@@ -1301,6 +1388,7 @@ static int s3c64xx_spi_probe(struct platform_device *pdev)
 	host->prepare_transfer_hardware = s3c64xx_spi_prepare_transfer;
 	host->unprepare_transfer_hardware = s3c64xx_spi_unprepare_transfer;
 	host->prepare_message = s3c64xx_spi_prepare_message;
+	host->set_cs = s3c64xx_spi_set_cs;
 	host->transfer_one = s3c64xx_spi_transfer_one;
 	host->max_transfer_size = s3c64xx_spi_max_transfer_size;
 	host->num_chipselect = sci->num_cs;

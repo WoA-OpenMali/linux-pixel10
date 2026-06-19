@@ -16,6 +16,8 @@ struct platform_device;
  * struct s3c64xx_spi_csinfo - ChipSelect description
  * @fb_delay: Slave specific feedback delay.
  *            Refer to FB_CLK_SEL register definition in SPI chapter.
+ * @manual_cs: Keep the controller's internal chip select in manual mode.
+ * @cs_delay: Delay in microseconds after asserting chip select.
  *
  * This is per SPI-Slave Chipselect information.
  * Allocate and initialize one in machine init code and make the
@@ -23,6 +25,8 @@ struct platform_device;
  */
 struct s3c64xx_spi_csinfo {
 	u8 fb_delay;
+	bool manual_cs;
+	u8 cs_delay;
 };
 
 /**
@@ -37,6 +41,7 @@ struct s3c64xx_spi_info {
 	int num_cs;
 	bool no_cs;
 	bool polling;
+	bool swap_mode;
 	int (*cfg_gpio)(void);
 };
 

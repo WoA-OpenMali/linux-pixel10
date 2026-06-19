@@ -564,7 +564,7 @@ static ssize_t lm3644_torch0_source_store(struct device *dev,
 {\
 	.attr = {\
 		.name = _name,\
-		.mode = 0644,\
+		.mode = 0200,\
 	},\
 	.show = _show,\
 	.store = _store,\
