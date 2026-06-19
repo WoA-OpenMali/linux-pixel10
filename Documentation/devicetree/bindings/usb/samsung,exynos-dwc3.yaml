@@ -14,6 +14,7 @@ properties:
     oneOf:
       - enum:
           - google,gs101-dwusb3
+          - google,zuma-dwusb3
           - samsung,exynos2200-dwusb3
           - samsung,exynos5250-dwusb3
           - samsung,exynos5433-dwusb3
@@ -33,11 +34,11 @@ properties:
 
   clocks:
     minItems: 1
-    maxItems: 4
+    maxItems: 11
 
   clock-names:
     minItems: 1
-    maxItems: 4
+    maxItems: 11
 
   power-domains:
     maxItems: 1
@@ -84,6 +85,32 @@ allOf:
             - const: susp_clk
             - const: link_aclk
             - const: link_pclk
+      required:
+        - vdd10-supply
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: google,zuma-dwusb3
+    then:
+      properties:
+        clocks:
+          minItems: 11
+          maxItems: 11
+        clock-names:
+          items:
+            - const: bus_early
+            - const: susp_clk
+            - const: link_aclk
+            - const: link_pclk
+            - const: qch_ref
+            - const: qch_eusbphy
+            - const: qch_uasc_link
+            - const: qch_usbdpphy_ctrl
+            - const: qch_eusbctl
+            - const: qch_subctl
+            - const: qch_link
       required:
         - vdd10-supply
 

@@ -2012,6 +2012,19 @@ static const struct exynos5_usbdrd_phy_drvdata exynos2200_usb32drd_phy = {
 	.n_regulators		= 0,
 };
 
+static const struct exynos5_usbdrd_phy_drvdata zuma_usb31drd_phy = {
+	.phy_cfg		= phy_cfg_exynos2200,
+	.phy_ops		= &exynos2200_usbdrd_phy_ops,
+	.pmu_offset_usbdrd0_phy	= GS101_PHY_CTRL_USB20,
+	.clk_names		= exynos5_clk_names,
+	.n_clks			= ARRAY_SIZE(exynos5_clk_names),
+	/* Zuma uses a separate Synopsys eUSB2 PHY for high-speed USB. */
+	.core_clk_names		= NULL,
+	.n_core_clks		= 0,
+	.regulator_names	= NULL,
+	.n_regulators		= 0,
+};
+
 static const struct exynos5_usbdrd_phy_drvdata exynos5420_usbdrd_phy = {
 	.phy_cfg		= phy_cfg_exynos5,
 	.phy_ops		= &exynos5_usbdrd_phy_ops,
@@ -2885,6 +2898,9 @@ static const struct exynos5_usbdrd_phy_drvdata gs101_usbd31rd_phy = {
 
 static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
 	{
+		.compatible = "google,zuma-usb31drd-phy",
+		.data = &zuma_usb31drd_phy
+	}, {
 		.compatible = "google,gs101-usb31drd-phy",
 		.data = &gs101_usbd31rd_phy
 	}, {

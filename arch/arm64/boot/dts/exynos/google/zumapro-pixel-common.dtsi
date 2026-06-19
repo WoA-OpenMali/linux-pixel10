@@ -334,14 +334,6 @@
 				#address-cells = <1>;
 				#size-cells = <0>;
 
-				port@0 {
-					reg = <0>;
-
-					usbc0_orien_sw: endpoint {
-						remote-endpoint = <&usbdrd31_phy_orien_switch>;
-					};
-				};
-
 				port@1 {
 					reg = <1>;
 
@@ -546,21 +538,14 @@
 };
 
 &usbdrd31_phy {
-	orientation-switch;
-	/* TODO: Update these once PMIC is implemented */
-	pll-supply = <&reg_placeholder>;
-	dvdd-usb20-supply = <&reg_placeholder>;
-	vddh-usb20-supply = <&reg_placeholder>;
-	vdd33-usb20-supply = <&reg_placeholder>;
-	vdda-usbdp-supply = <&reg_placeholder>;
-	vddh-usbdp-supply = <&reg_placeholder>;
 	status = "okay";
+};
 
-	port {
-		usbdrd31_phy_orien_switch: endpoint {
-			remote-endpoint = <&usbc0_orien_sw>;
-		};
-	};
+&usbdrd31_eusb2_phy {
+	/* U-Boot currently enables the physical L8M/L9M USB rails. */
+	vdd-supply = <&reg_placeholder>;
+	vdda12-supply = <&reg_placeholder>;
+	status = "okay";
 };
 
 &usi_uart {

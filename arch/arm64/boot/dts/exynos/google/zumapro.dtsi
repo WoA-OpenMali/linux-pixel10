@@ -3181,30 +3181,53 @@
 		};
 
 		usbdrd31_phy: phy@11100000 {
-			compatible = "google,gs101-usb31drd-phy";
-			reg = <0x11100000 0x0200>,
-			      <0x110f0000 0x0800>,
-			      <0x110e0000 0x2800>;
-			reg-names = "phy", "pcs", "pma";
-			clocks = <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_ACLK_PHYCTRL>,
-				 <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_I_USB20_PHY_REFCLK_26>,
-				 <&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_CTRL_ACLK>,
-				 <&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_CTRL_PCLK>,
-				 <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_I_USBDPPHY_SCL_APB_PCLK>;
-			clock-names = "phy", "ref", "ctrl_aclk", "ctrl_pclk", "scl_pclk";
+			compatible = "google,zuma-usb31drd-phy";
+			reg = <0x11100000 0x0200>;
+			clocks = <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_ACLK_PHYCTRL>;
+			clock-names = "phy";
 			#phy-cells = <1>;
+			phys = <&usbdrd31_eusb2_phy>;
+			phy-names = "hs";
 			samsung,pmu-syscon = <&pmu_system_controller>;
+			power-domains = <&pd_hsi0>;
+			status = "disabled";
+		};
+
+		usbdrd31_eusb2_phy: phy@11110000 {
+			compatible = "google,zuma-eusb2-phy";
+			/*
+			 * Zuma splits eUSB control and PHY windows. The control
+			 * register layout used by the Synopsys driver is at
+			 * 0x11110000; 0x11120000 is the separate PHY window.
+			 */
+			reg = <0x11110000 0x0200>;
+			clocks = <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_I_USB20_PHY_REFCLK_26>,
+				 <&cmu_hsi0 CLK_GOUT_HSI0_EUSB_APB_CLK>,
+				 <&cmu_hsi0 CLK_GOUT_HSI0_EUSBPHY_PCLK>;
+			clock-names = "ref", "bus", "ctrl";
+			#phy-cells = <0>;
 			status = "disabled";
 		};
 
 		usbdrd31: usb@11210000 {
-			compatible = "google,zuma-dwusb3", "google,gs101-dwusb3";
+			compatible = "google,zuma-dwusb3";
 			ranges = <0x0 0x11210000 0x10000>;
 			clocks = <&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_BUS_CLK_EARLY>,
 				<&cmu_hsi0 CLK_GOUT_HSI0_USB31DRD_I_USB31DRD_SUSPEND_CLK_26>,
 				<&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_LINK_ACLK>,
-				<&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_LINK_PCLK>;
-			clock-names = "bus_early", "susp_clk", "link_aclk", "link_pclk";
+				<&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_LINK_PCLK>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_REF>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_EUSBPHY>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_UASC_HSI0_LINK_QCH>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_USBDPPHY_CTRL>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_EUSBCTL>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_SUBCTL>,
+				<&cmu_hsi0 CLK_GOUT_HSI0_USB32DRD_QCH_LINK>;
+			clock-names = "bus_early", "susp_clk", "link_aclk", "link_pclk",
+				      "qch_ref", "qch_eusbphy", "qch_uasc_link",
+				      "qch_usbdpphy_ctrl", "qch_eusbctl", "qch_subctl",
+				      "qch_link";
+			power-domains = <&pd_hsi0>;
 			#address-cells = <1>;
 			#size-cells = <1>;
 			status = "disabled";

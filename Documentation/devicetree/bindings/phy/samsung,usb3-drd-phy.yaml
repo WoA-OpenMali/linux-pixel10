@@ -26,6 +26,7 @@ properties:
   compatible:
     enum:
       - google,gs101-usb31drd-phy
+      - google,zuma-usb31drd-phy
       - samsung,exynos2200-usb32drd-phy
       - samsung,exynos5250-usbdrd-phy
       - samsung,exynos5420-usbdrd-phy
@@ -184,6 +185,7 @@ allOf:
           contains:
             enum:
               - samsung,exynos2200-usb32drd-phy
+              - google,zuma-usb31drd-phy
     then:
       properties:
         clocks:

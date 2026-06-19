@@ -17,7 +17,7 @@
 #include <linux/of_platform.h>
 #include <linux/regulator/consumer.h>
 
-#define DWC3_EXYNOS_MAX_CLOCKS	4
+#define DWC3_EXYNOS_MAX_CLOCKS	11
 
 struct dwc3_exynos_driverdata {
 	const char		*clk_names[DWC3_EXYNOS_MAX_CLOCKS];
@@ -187,6 +187,17 @@ static const struct dwc3_exynos_driverdata gs101_drvdata = {
 	.suspend_clk_idx = 1,
 };
 
+static const struct dwc3_exynos_driverdata zuma_drvdata = {
+	.clk_names = {
+		"bus_early", "susp_clk", "link_aclk", "link_pclk",
+		"qch_ref", "qch_eusbphy", "qch_uasc_link",
+		"qch_usbdpphy_ctrl", "qch_eusbctl", "qch_subctl",
+		"qch_link",
+	},
+	.num_clks = 11,
+	.suspend_clk_idx = 1,
+};
+
 static const struct dwc3_exynos_driverdata exynosautov920_drvdata = {
 	.clk_names = { "ref", "susp_clk"},
 	.num_clks = 2,
@@ -218,6 +229,9 @@ static const struct of_device_id exynos_dwc3_match[] = {
 	}, {
 		.compatible = "google,gs101-dwusb3",
 		.data = &gs101_drvdata,
+	}, {
+		.compatible = "google,zuma-dwusb3",
+		.data = &zuma_drvdata,
 	}, {
 	}
 };

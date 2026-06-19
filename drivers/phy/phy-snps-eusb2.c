@@ -158,6 +158,7 @@ struct snps_eusb2_phy_drvdata {
 	int (*phy_init)(struct phy *p);
 	const char * const *clk_names;
 	int num_clks;
+	unsigned long ref_clk_rate;
 };
 
 struct snps_eusb2_hsphy {
@@ -246,7 +247,10 @@ static const struct snps_eusb2_ref_clk exynos_eusb2_ref_clk[] = {
 static int exynos_eusb2_ref_clk_init(struct snps_eusb2_hsphy *phy)
 {
 	const struct snps_eusb2_ref_clk *config = NULL;
-	unsigned long ref_clk_freq = clk_get_rate(phy->ref_clk);
+	unsigned long ref_clk_freq = phy->data->ref_clk_rate;
+
+	if (!ref_clk_freq)
+		ref_clk_freq = clk_get_rate(phy->ref_clk);
 
 	for (int i = 0; i < ARRAY_SIZE(exynos_eusb2_ref_clk); i++) {
 		if (exynos_eusb2_ref_clk[i].freq == ref_clk_freq) {
@@ -362,6 +366,14 @@ static const struct snps_eusb2_phy_drvdata exynos2200_snps_eusb2_phy = {
 	.phy_init	= exynos_snps_eusb2_hsphy_init,
 	.clk_names	= exynos_eusb2_hsphy_clock_names,
 	.num_clks	= ARRAY_SIZE(exynos_eusb2_hsphy_clock_names),
+};
+
+static const struct snps_eusb2_phy_drvdata zuma_snps_eusb2_phy = {
+	.phy_init	= exynos_snps_eusb2_hsphy_init,
+	.clk_names	= exynos_eusb2_hsphy_clock_names,
+	.num_clks	= ARRAY_SIZE(exynos_eusb2_hsphy_clock_names),
+	/* Firmware selects the 19.2 MHz reference source for Zuma eUSB. */
+	.ref_clk_rate	= 19200000,
 };
 
 static int qcom_snps_eusb2_hsphy_init(struct phy *p)
@@ -611,6 +623,9 @@ static const struct of_device_id snps_eusb2_hsphy_of_match_table[] = {
 	{
 		.compatible = "qcom,sm8550-snps-eusb2-phy",
 		.data = &sm8550_snps_eusb2_phy,
+	}, {
+		.compatible = "google,zuma-eusb2-phy",
+		.data = &zuma_snps_eusb2_phy,
 	}, {
 		.compatible = "samsung,exynos2200-eusb2-phy",
 		.data = &exynos2200_snps_eusb2_phy,
