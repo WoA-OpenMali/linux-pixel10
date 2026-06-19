@@ -31,6 +31,22 @@
 	status = "okay";
 };
 
+&usi4 {
+	samsung,mode = <USI_MODE_I2C>;
+	status = "okay";
+};
+
+&hsi2c_4 {
+	clock-frequency = <390000>;
+	status = "okay";
+
+	flash_led: led-controller@63 {
+		compatible = "ti,lm3644";
+		reg = <0x63>;
+		enable-gpios = <&gpp24 1 GPIO_ACTIVE_HIGH>;
+	};
+};
+
 &spitouch {
 	st,dchip_id = /bits/ 8 <0x36 0x48>;
 	st,max-coords = <1079 2399>;

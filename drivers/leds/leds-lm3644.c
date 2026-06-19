@@ -17,10 +17,12 @@
  * General Public License for more details.
  */
 
+#include <linux/delay.h>
 #include <linux/module.h>
 #include <linux/i2c.h>
-#include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/leds.h>
+#include <linux/of.h>
 #include <linux/slab.h>
 #include <linux/platform_device.h>
 #include <linux/fs.h>
@@ -37,6 +39,12 @@
 #define REG_FLASH_TOUT		0x08
 #define REG_FLAG0		0x0a
 #define REG_FLAG1		0x0b
+
+#define LM3644_LED0_EN		BIT(0)
+#define LM3644_LED1_EN		BIT(1)
+#define LM3644_MODE_MASK	GENMASK(3, 2)
+#define LM3644_MODE_STANDBY	0
+#define LM3644_MODE_TORCH	BIT(3)
 
 enum lm3644_devid {
 	ID_FLASH0 = 0x0,
@@ -80,7 +88,9 @@ struct lm3644 {
 
 	struct lm3644_platform_data *pdata;
 	struct regmap *regmap;
+	struct gpio_desc *enable_gpio;
 	struct mutex lock;
+	unsigned long torch_active;
 };
 
 static void lm3644_read_flag(struct lm3644 *pchip)
@@ -104,12 +114,31 @@ static void lm3644_deferred_torch0_brightness_set(struct work_struct *work)
 {
 	struct lm3644 *pchip = container_of(work,
 					    struct lm3644, work[ID_TORCH0]);
+	int rval;
 
-	if (regmap_update_bits(pchip->regmap,
-			       REG_TORCH_LED0_BR, 0x7f,
-			       pchip->brightness[ID_TORCH0]))
+	mutex_lock(&pchip->lock);
+
+	rval = regmap_update_bits(pchip->regmap, REG_TORCH_LED0_BR, 0x7f,
+				  pchip->brightness[ID_TORCH0]);
+	if (!rval) {
+		if (pchip->brightness[ID_TORCH0])
+			pchip->torch_active |= BIT(0);
+		else
+			pchip->torch_active &= ~BIT(0);
+
+		rval = regmap_update_bits(pchip->regmap, REG_ENABLE,
+					 LM3644_LED0_EN | LM3644_MODE_MASK,
+					 pchip->brightness[ID_TORCH0] ?
+					 LM3644_LED0_EN | LM3644_MODE_TORCH :
+					 (pchip->torch_active ?
+					  LM3644_MODE_TORCH :
+					  LM3644_MODE_STANDBY));
+	}
+	if (rval)
 		dev_err(pchip->dev, "i2c access fail.\n");
 	lm3644_read_flag(pchip);
+
+	mutex_unlock(&pchip->lock);
 }
 
 static void lm3644_torch0_brightness_set(struct led_classdev *cdev,
@@ -127,12 +156,31 @@ static void lm3644_deferred_torch1_brightness_set(struct work_struct *work)
 {
 	struct lm3644 *pchip = container_of(work,
 					    struct lm3644, work[ID_TORCH1]);
+	int rval;
 
-	if (regmap_update_bits(pchip->regmap,
-			       REG_TORCH_LED1_BR, 0x7f,
-			       pchip->brightness[ID_TORCH1]))
+	mutex_lock(&pchip->lock);
+
+	rval = regmap_update_bits(pchip->regmap, REG_TORCH_LED1_BR, 0x7f,
+				  pchip->brightness[ID_TORCH1]);
+	if (!rval) {
+		if (pchip->brightness[ID_TORCH1])
+			pchip->torch_active |= BIT(1);
+		else
+			pchip->torch_active &= ~BIT(1);
+
+		rval = regmap_update_bits(pchip->regmap, REG_ENABLE,
+					 LM3644_LED1_EN | LM3644_MODE_MASK,
+					 pchip->brightness[ID_TORCH1] ?
+					 LM3644_LED1_EN | LM3644_MODE_TORCH :
+					 (pchip->torch_active ?
+					  LM3644_MODE_TORCH :
+					  LM3644_MODE_STANDBY));
+	}
+	if (rval)
 		dev_err(pchip->dev, "i2c access fail.\n");
 	lm3644_read_flag(pchip);
+
+	mutex_unlock(&pchip->lock);
 }
 
 static void lm3644_torch1_brightness_set(struct led_classdev *cdev,
@@ -231,8 +279,10 @@ static void lm3644_led_unregister(struct lm3644 *pchip, enum lm3644_devid id)
 {
 	int icnt;
 
-	for (icnt = id; icnt > 0; icnt--)
+	for (icnt = id; icnt > 0; icnt--) {
 		led_classdev_unregister(&pchip->cdev[icnt - 1]);
+		cancel_work_sync(&pchip->work[icnt - 1]);
+	}
 }
 
 static int lm3644_led_register(struct lm3644 *pchip)
@@ -621,6 +671,13 @@ static const struct regmap_config lm3644_regmap = {
 	.max_register = 0xff,
 };
 
+static void lm3644_disable(void *data)
+{
+	struct lm3644 *pchip = data;
+
+	gpiod_set_value_cansleep(pchip->enable_gpio, 0);
+}
+
 static int lm3644_probe(struct i2c_client *client)
 {
 	struct lm3644 *pchip;
@@ -637,6 +694,18 @@ static int lm3644_probe(struct i2c_client *client)
 		return -ENOMEM;
 
 	pchip->dev = &client->dev;
+	pchip->enable_gpio = devm_gpiod_get_optional(&client->dev, "enable",
+						     GPIOD_OUT_HIGH);
+	if (IS_ERR(pchip->enable_gpio))
+		return dev_err_probe(&client->dev, PTR_ERR(pchip->enable_gpio),
+				     "failed to request enable GPIO\n");
+
+	rval = devm_add_action_or_reset(&client->dev, lm3644_disable, pchip);
+	if (rval)
+		return rval;
+
+	usleep_range(1000, 2000);
+
 	pchip->regmap = devm_regmap_init_i2c(client, &lm3644_regmap);
 	if (IS_ERR(pchip->regmap)) {
 		rval = PTR_ERR(pchip->regmap);
@@ -646,6 +715,11 @@ static int lm3644_probe(struct i2c_client *client)
 	}
 	mutex_init(&pchip->lock);
 	i2c_set_clientdata(client, pchip);
+
+	rval = regmap_write(pchip->regmap, REG_ENABLE, LM3644_MODE_STANDBY);
+	if (rval)
+		return dev_err_probe(&client->dev, rval,
+				     "failed to put device in standby\n");
 
 	/* led class register */
 	rval = lm3644_led_register(pchip);
@@ -678,11 +752,18 @@ static const struct i2c_device_id lm3644_id[] = {
 
 MODULE_DEVICE_TABLE(i2c, lm3644_id);
 
+static const struct of_device_id lm3644_of_match[] = {
+	{ .compatible = "ti,lm3644" },
+	{}
+};
+MODULE_DEVICE_TABLE(of, lm3644_of_match);
+
 static struct i2c_driver lm3644_i2c_driver = {
 	.driver = {
 		   .name = LM3644_NAME,
 		   .owner = THIS_MODULE,
 		   .pm = NULL,
+		   .of_match_table = lm3644_of_match,
 		   },
 	.probe = lm3644_probe,
 	.remove = lm3644_remove,

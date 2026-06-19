@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/leds/ti,lm3644.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Texas Instruments LM3644 dual LED flash controller
+
+maintainers:
+  - Linux LED Subsystem <linux-leds@vger.kernel.org>
+
+description:
+  The LM3644 is a dual-channel flash LED controller with an I2C control
+  interface and a hardware enable input.
+
+properties:
+  compatible:
+    const: ti,lm3644
+
+  reg:
+    maxItems: 1
+
+  enable-gpios:
+    maxItems: 1
+    description: Connection to the hardware enable pin.
+
+required:
+  - compatible
+  - reg
+  - enable-gpios
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        led-controller@63 {
+            compatible = "ti,lm3644";
+            reg = <0x63>;
+            enable-gpios = <&gpio 1 GPIO_ACTIVE_HIGH>;
+        };
+    };
