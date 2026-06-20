@@ -471,6 +471,19 @@ config BATTERY_MAX1720X
 
 	  Say Y to include support for the MAX17201/MAX17205 Fuel Gauges.
 
+config BATTERY_MAX77779
+	tristate "Maxim MAX77779 Fuel Gauge"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Say Y to enable read-only battery telemetry support for the fuel
+	  gauge integrated in the MAX77779 companion PMIC. The driver reports
+	  state of charge, voltage, temperature, cycle count and estimated
+	  time remaining through the power supply class.
+
+	  Battery model programming and charging policy are intentionally
+	  left to firmware.
+
 config BATTERY_MAX1721X
 	tristate "MAX17211/MAX17215 standalone gas-gauge"
 	depends on W1
