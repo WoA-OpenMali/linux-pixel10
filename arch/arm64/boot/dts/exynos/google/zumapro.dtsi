@@ -660,7 +660,7 @@
 		compatible = "simple-bus";
 		#address-cells = <1>;
 		#size-cells = <1>;
-		ranges = <0x0 0x0 0x0 0x40000000>;
+		ranges = <0x0 0x0 0x0 0x80000000>;
 		pd_g3d: pd-g3d@15461A80 {
 			compatible = "samsung,exynos5433-pd";
 			reg = <0x15461A80 0x20>;
@@ -2173,6 +2173,7 @@
 
 		gic: interrupt-controller@10400000 {
 			compatible = "arm,gic-v3";
+			#address-cells = <0>;
 			#interrupt-cells = <4>;
 			interrupt-controller;
 			reg = <0x10400000 0x10000>, /* GICD */
@@ -3710,6 +3711,68 @@
 			compatible = "google,gs101-dpu-sysreg", "syscon";
 			reg = <0x19420000 0x10000>;
 			clocks = <&cmu_dpu CLK_GOUT_DPU_SYSREG_DPU_PCLK>;
+		};
+
+		pcie_1_phy: pcie-phy@13160000 {
+			compatible = "google,zumapro-pcie-phy";
+			reg = <0x13160000 0x3000>;
+			samsung,pmu-syscon = <&pmu_system_controller>;
+			#phy-cells = <0>;
+			status = "disabled";
+		};
+
+		/* HSI2 GEN3A_1: BCM4390 Wi-Fi */
+		pcie_1: pcie@13120000 {
+			compatible = "google,zumapro-pcie";
+			reset-gpios = <&gph3 0 GPIO_ACTIVE_LOW>;
+			reg = <0x13120000 0x2000>,
+			      <0x13130000 0x5000>,
+			      <0x13150000 0xd000>,
+			      <0x13160000 0x3000>,
+			      <0x13020000 0x2000>,
+			      <0x13400000 0x381000>,
+			      <0x13140000 0x5000>,
+			      <0x60ffe000 0x2000>,
+			      <0x13100000 0x1000>;
+			reg-names = "elbi", "soc", "udbg", "phy", "sysreg",
+				    "dbi", "pcs", "config", "ia";
+			interrupts = <GIC_SPI 439 IRQ_TYPE_LEVEL_HIGH 0>;
+			interrupt-names = "msi";
+			#interrupt-cells = <1>;
+			interrupt-map-mask = <0 0 0 0>;
+			interrupt-map = <0 0 0 0 &gic GIC_SPI 439
+					 IRQ_TYPE_LEVEL_HIGH 0>;
+			samsung,pmu-syscon = <&pmu_system_controller>;
+			clocks =
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_004_PHY_REFCLK_IN>,
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_004_DBI_ACLK_UG>,
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_004_MSTR_ACLK_UG>,
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_004_SLV_ACLK_UG>,
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCIE_004_I_DRIVER_APB_CLK>,
+				<&cmu_hsi2 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PHY_UDBG_I_APB_PCLK>,
+				<&cmu_hsi2
+				 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PIPE_PAL_PCIE_I_APB_PCLK>,
+				<&cmu_hsi2
+				 CLK_GOUT_HSI2_PCIE_GEN4_1_PCS_PMA_PCIEPHY210X2_QCH_I_APB_PCLK>;
+			clock-names = "ref", "dbi", "master", "slave", "apb",
+				      "udbg", "pcs", "pma";
+			pinctrl-names = "active";
+			pinctrl-0 = <&pcie1_clkreq &pcie1_perst
+				     &pcie1_wlan_host_wake
+				     &pcie1_wlan_reg_on
+				     &pcie1_wlan_dev_wake>;
+			device_type = "pci";
+			#address-cells = <3>;
+			#size-cells = <2>;
+			bus-range = <0x00 0xff>;
+			ranges = <0x82000000 0 0x60000000
+				  0x60000000 0 0x00ff0000>;
+			num-lanes = <1>;
+			google,perst-delay-us = <15000>;
+			wlan-en-gpios = <&gph3 4 GPIO_ACTIVE_HIGH>;
+			max-link-speed = <3>;
+			phys = <&pcie_1_phy>;
+			status = "disabled";
 		};
 
 		cmu_top: clock-controller@26040000 {

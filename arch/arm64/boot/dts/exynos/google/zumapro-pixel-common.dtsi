@@ -688,3 +688,11 @@
 		};
 	};
 };
+
+&pcie_1_phy {
+	status = "okay";
+};
+
+&pcie_1 {
+	status = "okay";
+};

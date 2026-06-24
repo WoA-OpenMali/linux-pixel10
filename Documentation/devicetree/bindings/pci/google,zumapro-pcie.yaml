@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/pci/google,zumapro-pcie.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Google Tensor G4 PCIe Host Controller
+
+maintainers:
+  - Alex <alex92567@proton.me>
+
+description:
+  PCIe host controller found in the Google Tensor G4 (ZumaPro) SoC.  The
+  controller is based on Synopsys DesignWare PCIe and the HSI2 instance is
+  connected to the BCM4390 Wi-Fi device.
+
+allOf:
+  - $ref: /schemas/pci/pci-host-bridge.yaml#
+
+properties:
+  compatible:
+    const: google,zumapro-pcie
+
+  reg:
+    items:
+      - description: External Local Bus Interface registers
+      - description: SoC PCIe control registers
+      - description: PHY debug registers
+      - description: PHY PMA registers
+      - description: HSI2 system registers
+      - description: Data Bus Interface registers
+      - description: PHY PCS registers
+      - description: PCI configuration space
+      - description: Internal automation registers
+
+  reg-names:
+    items:
+      - const: elbi
+      - const: soc
+      - const: udbg
+      - const: phy
+      - const: sysreg
+      - const: dbi
+      - const: pcs
+      - const: config
+      - const: ia
+
+  interrupts:
+    maxItems: 1
+
+  interrupt-names:
+    const: msi
+
+  clocks:
+    maxItems: 8
+
+  clock-names:
+    items:
+      - const: ref
+      - const: dbi
+      - const: master
+      - const: slave
+      - const: apb
+      - const: udbg
+      - const: pcs
+      - const: pma
+
+  phys:
+    maxItems: 1
+
+  reset-gpios:
+    maxItems: 1
+
+  wlan-en-gpios:
+    description: GPIO controlling the Wi-Fi device REG_ON input
+    maxItems: 1
+
+  samsung,pmu-syscon:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Power management unit system controller
+
+  google,perst-delay-us:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Delay after deasserting PERST# before starting link training
+
+  max-link-speed:
+    maximum: 3
+
+  num-lanes:
+    const: 1
+
+required:
+  - compatible
+  - reg
+  - reg-names
+  - interrupts
+  - interrupt-names
+  - clocks
+  - clock-names
+  - phys
+  - reset-gpios
+  - wlan-en-gpios
+  - samsung,pmu-syscon
+  - google,perst-delay-us
+  - max-link-speed
+  - num-lanes
+
+unevaluatedProperties: false

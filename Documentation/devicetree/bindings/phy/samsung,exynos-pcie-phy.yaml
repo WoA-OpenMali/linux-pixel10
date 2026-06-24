@@ -15,7 +15,9 @@ properties:
     const: 0
 
   compatible:
-    const: samsung,exynos5433-pcie-phy
+    enum:
+      - google,zumapro-pcie-phy
+      - samsung,exynos5433-pcie-phy
 
   reg:
     maxItems: 1
@@ -35,7 +37,15 @@ required:
   - compatible
   - reg
   - samsung,pmu-syscon
-  - samsung,fsys-sysreg
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          const: samsung,exynos5433-pcie-phy
+    then:
+      required:
+        - samsung,fsys-sysreg
 
 additionalProperties: false
 

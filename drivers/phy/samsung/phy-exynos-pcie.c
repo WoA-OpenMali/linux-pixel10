@@ -10,6 +10,7 @@
 
 #include <linux/io.h>
 #include <linux/mfd/syscon.h>
+#include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/phy/phy.h>
@@ -33,6 +34,7 @@
 
 /* PMU PCIE PHY isolation control */
 #define EXYNOS5433_PMU_PCIE_PHY_OFFSET		0x730
+#define ZUMA_PMU_PCIE_PHY_OFFSET		0x3ec8
 
 /* For Exynos pcie phy */
 struct exynos_pcie_phy {
@@ -127,9 +129,31 @@ static int exynos5433_pcie_phy_exit(struct phy *phy)
 	return 0;
 }
 
+static int zuma_pcie_phy_init(struct phy *phy)
+{
+	struct exynos_pcie_phy *ep = phy_get_drvdata(phy);
+
+	return regmap_update_bits(ep->pmureg, ZUMA_PMU_PCIE_PHY_OFFSET,
+				  BIT(0), BIT(0));
+}
+
+static int zuma_pcie_phy_exit(struct phy *phy)
+{
+	struct exynos_pcie_phy *ep = phy_get_drvdata(phy);
+
+	return regmap_update_bits(ep->pmureg, ZUMA_PMU_PCIE_PHY_OFFSET,
+				  BIT(0), 0);
+}
+
 static const struct phy_ops exynos5433_phy_ops = {
 	.init		= exynos5433_pcie_phy_init,
 	.exit		= exynos5433_pcie_phy_exit,
+	.owner		= THIS_MODULE,
+};
+
+static const struct phy_ops zuma_phy_ops = {
+	.init		= zuma_pcie_phy_init,
+	.exit		= zuma_pcie_phy_exit,
 	.owner		= THIS_MODULE,
 };
 
@@ -137,15 +161,21 @@ static const struct of_device_id exynos_pcie_phy_match[] = {
 	{
 		.compatible = "samsung,exynos5433-pcie-phy",
 	},
+	{
+		.compatible = "google,zumapro-pcie-phy",
+	},
 	{},
 };
 
 static int exynos_pcie_phy_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
+	struct device_node *np = dev->of_node;
 	struct exynos_pcie_phy *exynos_phy;
 	struct phy *generic_phy;
 	struct phy_provider *phy_provider;
+	const struct phy_ops *phy_ops = &exynos5433_phy_ops;
+	bool is_zumapro;
 
 	exynos_phy = devm_kzalloc(dev, sizeof(*exynos_phy), GFP_KERNEL);
 	if (!exynos_phy)
@@ -155,21 +185,26 @@ static int exynos_pcie_phy_probe(struct platform_device *pdev)
 	if (IS_ERR(exynos_phy->base))
 		return PTR_ERR(exynos_phy->base);
 
-	exynos_phy->pmureg = syscon_regmap_lookup_by_phandle(dev->of_node,
-							"samsung,pmu-syscon");
+	exynos_phy->pmureg = syscon_regmap_lookup_by_phandle(np, "samsung,pmu-syscon");
 	if (IS_ERR(exynos_phy->pmureg)) {
 		dev_err(&pdev->dev, "PMU regmap lookup failed.\n");
 		return PTR_ERR(exynos_phy->pmureg);
 	}
 
-	exynos_phy->fsysreg = syscon_regmap_lookup_by_phandle(dev->of_node,
-							 "samsung,fsys-sysreg");
-	if (IS_ERR(exynos_phy->fsysreg)) {
-		dev_err(&pdev->dev, "FSYS sysreg regmap lookup failed.\n");
-		return PTR_ERR(exynos_phy->fsysreg);
+	is_zumapro = of_device_is_compatible(np,
+					     "google,zumapro-pcie-phy");
+	if (is_zumapro) {
+		phy_ops = &zuma_phy_ops;
+	} else {
+		exynos_phy->fsysreg =
+			syscon_regmap_lookup_by_phandle(np, "samsung,fsys-sysreg");
+		if (IS_ERR(exynos_phy->fsysreg)) {
+			dev_err(dev, "FSYS sysreg regmap lookup failed.\n");
+			return PTR_ERR(exynos_phy->fsysreg);
+		}
 	}
 
-	generic_phy = devm_phy_create(dev, dev->of_node, &exynos5433_phy_ops);
+	generic_phy = devm_phy_create(dev, dev->of_node, phy_ops);
 	if (IS_ERR(generic_phy)) {
 		dev_err(dev, "failed to create PHY\n");
 		return PTR_ERR(generic_phy);
