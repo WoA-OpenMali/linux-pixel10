@@ -666,6 +666,18 @@ config CHARGER_MAX77759
 
 	  If built as a module, it will be called max77759_charger.
 
+config CHARGER_MAX77779
+	tristate "Maxim MAX77779 battery charger driver"
+	depends on MFD_MAX77779
+	default MFD_MAX77779
+	help
+	  Say M or Y here to enable conservative wired USB charging through
+	  the charger block in the MAX77779 PMIC. The driver follows the USB
+	  Type-C power supply, requires hardware JEITA temperature protection,
+	  and initially limits charging to 500 mA at 4.2 V.
+
+	  If built as a module, it will be called max77779_charger.
+
 config CHARGER_MAX77976
 	tristate "Maxim MAX77976 battery charger driver"
 	depends on I2C

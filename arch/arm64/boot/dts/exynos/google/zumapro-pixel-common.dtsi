@@ -295,26 +295,14 @@
 			compatible = "usb-c-connector";
 			label = "USB-C";
 			data-role = "dual";
-			power-role = "dual";
+			power-role = "sink";
 			self-powered;
-			try-power-role = "sink";
 			op-sink-microwatt = <2600000>;
 			slow-charger-loop;
-			/*
-			 * max77759 operating in reverse boost mode (0xA) can
-			 * source up to 1.5A while extboost can only do ~1A.
-			 * Since extboost is the primary path, advertise 900mA.
-			 */
-			source-pdos = <PDO_FIXED(5000, 900,
-						 (PDO_FIXED_SUSPEND
-						  | PDO_FIXED_USB_COMM
-						  | PDO_FIXED_DATA_SWAP
-						  | PDO_FIXED_DUAL_ROLE))>;
 			sink-pdos = <PDO_FIXED(5000, 3000,
 					       (PDO_FIXED_DATA_SWAP
 						| PDO_FIXED_USB_COMM
-						| PDO_FIXED_HIGHER_CAP
-						| PDO_FIXED_DUAL_ROLE))
+						| PDO_FIXED_HIGHER_CAP))
 				     PDO_FIXED(9000, 2200, 0)
 				     PDO_PPS_APDO(5000, 11000, 3000)>;
 			sink-vdos = <VDO_IDH(1, 1, IDH_PTYPE_PERIPH, 0,
@@ -367,6 +355,7 @@
 	pmic@66 {
 		compatible = "maxim,max77779";
 		reg = <0x66>;
+		power-supplies = <&max77759tcpc>;
 
 		pinctrl-0 = <&if_pmic_int>;
 		pinctrl-names = "default";
